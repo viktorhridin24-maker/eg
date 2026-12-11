@@ -1,4 +1,4 @@
-const CDN = 'https://gstatic.com/firebasejs/11.0.2';
+const CDN = 'https://www.gstatic.com/firebasejs/11.0.2';
 
 const { initializeApp } = await import(`${CDN}/firebase-app.js`);
 const {
@@ -54,7 +54,7 @@ const forbiddenFarms = [
 ];
 
 function isEnemy(text) {
-    const lowerText = text.toLowerCase();
+    const lowerText = String(text || '').toLowerCase();
     return forbiddenFarms.some(farm => lowerText.includes(farm));
 }
 
@@ -93,16 +93,24 @@ async function ensureUserDoc(user) {
 
 onAuthStateChanged(auth, async (user) => {
     if (user) {
-        currentUserProfile = await ensureUserDoc(user);
+        try {
+            currentUserProfile = await ensureUserDoc(user);
+        } catch (err) {
+            console.error('Ошибка загрузки профиля из Firestore:', err);
+        }
         if (regBlock) regBlock.style.display = 'none';
         if (feedSection) feedSection.style.display = 'block';
         if (logoutBtn) logoutBtn.style.display = 'inline-block';
         subscribeFeed();
     } else {
+        currentUserProfile = null;
         if (regBlock) regBlock.style.display = 'block';
         if (feedSection) feedSection.style.display = 'none';
         if (logoutBtn) logoutBtn.style.display = 'none';
-        if (unsubscribePosts) unsubscribePosts();
+        if (unsubscribePosts) {
+            unsubscribePosts();
+            unsubscribePosts = null;
+        }
     }
 });
 
@@ -119,7 +127,7 @@ if (authForm) {
 
         try {
             const cred = await createUserWithEmailAndPassword(auth, email, password);
-            await ensureUserDoc(cred.user);
+            currentUserProfile = await ensureUserDoc(cred.user);
             alert('Поздравляем, вы вылупились!');
         } catch (error) {
             alert('Ошибка вылупления: ' + error.message);
@@ -156,30 +164,37 @@ if (postForm) {
             return;
         }
 
-        const profile = await ensureUserDoc(user);
-        const rank = getRankByXp(profile.xp || 0);
+        try {
+            const profile = await ensureUserDoc(user);
+            const currentXp = Number(profile.xp || 0);
+            const rank = getRankByXp(currentXp);
 
-        await addDoc(collection(db, 'posts'), {
-            authorUid: user.uid,
-            displayName: profile.displayName,
-            username: profile.username,
-            avatarUrl: profile.avatarUrl,
-            rankTitle: `${rank.emoji} ${rank.title}`,
-            text,
-            createdAt: serverTimestamp()
-        });
+            await addDoc(collection(db, 'posts'), {
+                authorUid: user.uid,
+                displayName: profile.displayName,
+                username: profile.username,
+                avatarUrl: profile.avatarUrl,
+                rankTitle: `${rank.emoji} ${rank.title}`,
+                text,
+                createdAt: serverTimestamp()
+            });
 
-        // Повышаем активность за каждый пост (+5 xp)
-        await updateDoc(doc(db, 'users', user.uid), {
-            xp: increment(5)
-        });
+            await updateDoc(doc(db, 'users', user.uid), {
+                xp: increment(5)
+            });
 
-        postText.value = '';
+            currentUserProfile = { ...profile, xp: currentXp + 5 };
+            postText.value = '';
+        } catch (error) {
+            alert('Ошибка публикации поста: ' + error.message);
+        }
     });
 }
 
 function subscribeFeed() {
     if (!postsList) return;
+    if (unsubscribePosts) unsubscribePosts();
+
     const q = query(collection(db, 'posts'), orderBy('createdAt', 'desc'));
     unsubscribePosts = onSnapshot(q, (snapshot) => {
         postsList.innerHTML = '';
@@ -200,13 +215,15 @@ function subscribeFeed() {
             `;
             postsList.appendChild(item);
         });
+    }, (error) => {
+        console.error('Ошибка чтения ленты:', error);
     });
 }
 
 function escapeHtml(str) {
     return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"');
 }
