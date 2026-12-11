@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>профиль - eg</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <a href="index.html"><strong>eg</strong></a>
+        <a href="index.html">лента</a>
+        <a href="profile.html">профиль</a>
+        <a href="messages.html">личка</a>
+    </header>
+
+    <div class="container">
+        <div class="card" id="profileCard">
+            <div class="post" style="border:none; padding:0; margin:0;">
+                <img id="profAvatar" class="avatar-sq" src="" alt="аватар">
+                <div>
+                    <h2 id="profName" style="margin:0 0 4px;">Загрузка...</h2>
+                    <div id="profUsername" style="color:#666;"></div>
+                    <div id="profRank" class="rank-badge" style="display:inline-block; margin-top:8px;"></div>
+                    <p id="profXpInfo" style="font-size:13px; margin-top:8px;"></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Настройки профиля</h3>
+            <form id="settingsForm">
+                <label>Имя</label>
+                <input type="text" id="displayNameInput" required>
+
+                <label>Юзернейм (без @)</label>
+                <input type="text" id="usernameInput" pattern="[a-zA-Z0-9_]+" required>
+
+                <label>Аватарка (прямая ссылка с postimages.org)</label>
+                <input type="url" id="avatarUrlInput" placeholder="https://i.postimg.cc/..." required>
+
+                <button type="submit" class="action-btn">сохранить настройки</button>
+            </form>
+        </div>
+    </div>
+
+    <script type="module" src="profile.js"></script>
+</body>
+</html>

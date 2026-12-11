@@ -1,0 +1,138 @@
+body {
+    background-color: #fffbf4;
+    color: #000;
+    font-family: "Roboto Mono", monospace;
+    margin: 0;
+    padding-bottom: 60px;
+}
+
+header {
+    background-color: rgba(255, 251, 244, 0.85);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-radius: 0 0 10px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 16px;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+header button, header a {
+    transition: transform 0.2s ease;
+    background: none;
+    color: #000;
+    border: none;
+    outline: none;
+    padding: 6px 10px;
+    cursor: pointer;
+    font-family: "Roboto Mono", monospace;
+    font-size: 14px;
+    text-decoration: none;
+}
+
+header button:hover, header a:hover {
+    transform: scale(1.08);
+}
+
+header button:active, header a:active {
+    transform: scale(0.92);
+}
+
+.container {
+    max-width: 720px;
+    margin: 24px auto;
+    padding: 0 16px;
+}
+
+.card {
+    background: #ffffff;
+    border: 1px solid #e6dfd3;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+input, textarea, select {
+    width: 100%;
+    box-sizing: border-box;
+    font-family: "Roboto Mono", monospace;
+    padding: 10px;
+    margin: 6px 0 12px;
+    border: 1px solid #d5ccb9;
+    border-radius: 6px;
+    background: #fffdf9;
+}
+
+button.action-btn {
+    background: #000;
+    color: #fffbf4;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 16px;
+    cursor: pointer;
+    font-family: "Roboto Mono", monospace;
+}
+
+button.action-btn:hover {
+    opacity: 0.88;
+}
+
+/* Пост: квадратная аватарка слева, текст справа */
+.post {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: #fff;
+    border: 1px solid #e6dfd3;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+}
+
+.avatar-sq {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 8px;
+    flex-shrink: 0;
+    border: 1px solid #e6dfd3;
+    background: #f3ece0;
+}
+
+.post-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.post-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: baseline;
+    margin-bottom: 6px;
+}
+
+.rank-badge {
+    font-size: 12px;
+    background: #f5efe4;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid #e0d5c1;
+}
+
+.post-text {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.msg-row {
+    padding: 10px;
+    border-radius: 8px;
+    background: #f8f4ec;
+    margin-bottom: 8px;
+}
