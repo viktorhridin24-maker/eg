@@ -12,6 +12,7 @@
         <a href="index.html">лента</a>
         <a href="profile.html">профиль</a>
         <a href="messages.html">личка</a>
+        <a href="admin.html" id="adminNavLink" style="display: none;">админка</a>
         <button id="logoutBtn" style="color: red; display: none;">выйти</button>
     </header>
 
@@ -42,6 +43,15 @@
                     <button type="submit" class="action-btn">отправить</button>
                 </form>
             </div>
+            <div id="botLockBanner" class="bot-lock-banner" style="display: none;">
+    <p>🚫Вам нельзя писать этому боту. Сперва подождите его согласия.</p>
+    <div class="bot-lock-actions">
+        <button type="button" id="requestIdeaBtn" class="action-btn">идея для eg</button>
+        <button type="button" id="requestAppealBtn" class="action-btn">оспорить предупреждение / бан</button>
+    </div>
+    <p id="botRequestStatus" class="bot-request-status"></p>
+</div>
+
         </div>
     </div>
 

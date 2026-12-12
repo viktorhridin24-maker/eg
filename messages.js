@@ -1,4 +1,18 @@
 const CDN = 'https://www.gstatic.com/firebasejs/11.0.2';
+const SYSTEM_BOT_UID = 'N7AdZLV0p8Yddf6nsqTaRtwuZu53';
+const ADMIN_UIDS = [SYSTEM_BOT_UID]; // сюда можно дописать и свой основной UID
+const ADMIN_EMAIL = 'viktorhridin24@gmail.com';
+
+function isAdminUser(user) {
+    return Boolean(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL);
+}
+
+
+const botLockBanner = document.getElementById('botLockBanner');
+const requestIdeaBtn = document.getElementById('requestIdeaBtn');
+const requestAppealBtn = document.getElementById('requestAppealBtn');
+const botRequestStatus = document.getElementById('botRequestStatus');
+const adminNavLink = document.getElementById('adminNavLink');
 
 const { initializeApp } = await import(`${CDN}/firebase-app.js`);
 const {
@@ -67,9 +81,68 @@ let usersMap = new Map();
 let activeChatId = null;
 let unsubChats = null;
 let unsubMessages = null;
+let unsubActiveChat = null;
 
 if (logoutBtn) {
     logoutBtn.addEventListener('click', () => signOut(auth));
+}
+
+function applyChatPermissions(chatData) {
+    if (!currentUser) return;
+    const participants = chatData?.participants || [];
+    const isBotChat = Boolean(SYSTEM_BOT_UID) && participants.includes(SYSTEM_BOT_UID);
+    const isAdmin = ADMIN_UIDS.includes(currentUser.uid);
+    const canWrite = !isBotChat || isAdmin || Boolean(chatData?.canWriteToBot);
+
+    if (messageForm) {
+        messageForm.style.display = canWrite ? 'flex' : 'none';
+    }
+    if (botLockBanner) {
+        botLockBanner.style.display = canWrite ? 'none' : 'block';
+    }
+
+    const req = chatData?.botAccessRequest;
+    if (botRequestStatus) {
+        if (!req || req.fromUid !== currentUser.uid) {
+            botRequestStatus.textContent = '';
+        } else if (req.status === 'pending') {
+            const label = req.reason === 'idea'
+                ? 'идея для eg'
+                : 'оспорить предупреждение / бан';
+            botRequestStatus.textContent = `Запрос отправлен (${label}). Ожидай решения бота.`;
+        } else if (req.status === 'approved') {
+            botRequestStatus.textContent = 'Бот разрешил написать.';
+        } else if (req.status === 'closed') {
+            botRequestStatus.textContent = 'Доступ к боту закрыт.';
+        }
+    }
+}
+
+function subscribeActiveChatMeta(chatId) {
+    if (unsubActiveChat) unsubActiveChat();
+    unsubActiveChat = onSnapshot(doc(db, 'chats', chatId), (snap) => {
+        applyChatPermissions(snap.exists() ? snap.data() : {});
+    });
+}
+
+async function sendBotRequest(reason) {
+    if (!currentUser || !activeChatId) return;
+    await setDoc(doc(db, 'chats', activeChatId), {
+        canWriteToBot: false,
+        botAccessRequest: {
+            fromUid: currentUser.uid,
+            reason,
+            status: 'pending',
+            updatedAt: serverTimestamp()
+        }
+    }, { merge: true });
+}
+
+if (requestIdeaBtn) {
+    requestIdeaBtn.addEventListener('click', () => sendBotRequest('idea'));
+}
+if (requestAppealBtn) {
+    requestAppealBtn.addEventListener('click', () => sendBotRequest('appeal'));
 }
 
 onAuthStateChanged(auth, async (user) => {
@@ -78,14 +151,19 @@ onAuthStateChanged(auth, async (user) => {
         if (needAuthCard) needAuthCard.style.display = 'none';
         if (dmSection) dmSection.style.display = 'block';
         if (logoutBtn) logoutBtn.style.display = 'inline-block';
+        if (adminNavLink) {
+            adminNavLink.style.display = ADMIN_UIDS.includes(user.uid) ? 'inline' : 'none';
+        }
         await loadUsers();
         subscribeChats(user.uid);
     } else {
         if (needAuthCard) needAuthCard.style.display = 'block';
         if (dmSection) dmSection.style.display = 'none';
         if (logoutBtn) logoutBtn.style.display = 'none';
+        if (adminNavLink) adminNavLink.style.display = 'none';
         if (unsubChats) unsubChats();
         if (unsubMessages) unsubMessages();
+        if (unsubActiveChat) unsubActiveChat();
     }
 });
 
@@ -123,10 +201,8 @@ async function openChatWith(otherUid) {
     if (chatTitle) {
         chatTitle.textContent = `Чат с ${peer?.displayName || peer?.username || 'собеседником'}`;
     }
-    if (messageForm) {
-        messageForm.style.display = 'flex';
-    }
     subscribeMessages(chatId);
+    subscribeActiveChatMeta(chatId);
 }
 
 if (startChatBtn) {
