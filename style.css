@@ -327,3 +327,17 @@ button.action-btn:hover {
     border-radius: 6px;
     margin-bottom: 6px;
 }
+
+.egg-verified-badge,
+#profileCard .egg-verified-badge,
+.post-meta .egg-verified-badge,
+.chat-item .egg-verified-badge {
+    display: inline-block;
+    width: 16px;
+    height: 19px;
+    max-width: 16px;
+    max-height: 19px;
+    vertical-align: -3px;
+    margin-left: 5px;
+    flex-shrink: 0;
+}
