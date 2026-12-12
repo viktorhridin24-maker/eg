@@ -13,8 +13,15 @@ const {
     collection,
     doc,
     setDoc,
+    addDoc,
+    deleteDoc,
     getDocs,
     onSnapshot,
+    query,
+    orderBy,
+    limit,
+    increment,
+    arrayUnion,
     serverTimestamp
 } = await import(`${CDN}/firebase-firestore.js`);
 
@@ -24,13 +31,44 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
+const forbiddenFarms = [
+    'mcdonalds', 'kfc', 'burger king', 'subway', 'taco bell',
+    'popeyes', 'chick-fil-a', 'raising cane',
+    'wingstop', 'texas chicken', 'zaxby',
+    'bojangles', 'el pollo loco', 'nandos', 'jollibee',
+    'наггетс', 'nuggets', 'стрипсы', 'крылышки'
+];
+
+const ruleViolationWords = [
+    ...forbiddenFarms,
+    'спам', 'реклама', 'скам', 'оск', 'мат'
+];
+
 const deniedCard = document.getElementById('deniedCard');
 const adminPanel = document.getElementById('adminPanel');
 const logoutBtn = document.getElementById('logoutBtn');
+const adminStats = document.getElementById('adminStats');
 const botRequestsList = document.getElementById('botRequestsList');
+const warnForm = document.getElementById('warnForm');
+const warnUserSelect = document.getElementById('warnUserSelect');
+const warnReasonInput = document.getElementById('warnReasonInput');
+const warnNotifyDmCheck = document.getElementById('warnNotifyDmCheck');
+const flaggedPostsList = document.getElementById('flaggedPostsList');
+const broadcastForm = document.getElementById('broadcastForm');
+const broadcastTextInput = document.getElementById('broadcastTextInput');
+const broadcastImageInput = document.getElementById('broadcastImageInput');
+const broadcastStatus = document.getElementById('broadcastStatus');
+const adminLogsList = document.getElementById('adminLogsList');
 
+let currentAdmin = null;
 let usersMap = new Map();
+let chatsCount = 0;
+let pendingRequestsCount = 0;
+let postsCount = 0;
+let flaggedPostsCount = 0;
 let unsubChats = null;
+let unsubPosts = null;
+let unsubLogs = null;
 
 function isAdminUser(user) {
     return Boolean(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL);
@@ -44,32 +82,91 @@ function escapeHtml(str) {
         .replace(/"/g, '"');
 }
 
+function getChatId(uidA, uidB) {
+    return [uidA, uidB].sort().join('_');
+}
+
+function detectRuleViolations(text) {
+    const lower = String(text || '').toLowerCase();
+    return ruleViolationWords.filter(word => lower.includes(word));
+}
+
+function renderStats() {
+    if (!adminStats) return;
+    let totalWarnings = 0;
+    usersMap.forEach((u) => {
+        totalWarnings += Number(u.warnings || 0);
+    });
+
+    adminStats.innerHTML = `
+        <div class="stat-box"><strong>${usersMap.size}</strong><span>пользователей</span></div>
+        <div class="stat-box"><strong>${chatsCount}</strong><span>чатов</span></div>
+        <div class="stat-box"><strong>${pendingRequestsCount}</strong><span>запросов к боту</span></div>
+        <div class="stat-box"><strong>${postsCount}</strong><span>постов</span></div>
+        <div class="stat-box"><strong>${flaggedPostsCount}</strong><span>нарушений</span></div>
+        <div class="stat-box"><strong>${totalWarnings}</strong><span>предупреждений</span></div>
+    `;
+}
+
+async function logAdminAction(actionType, details) {
+    if (!currentAdmin) return;
+    await addDoc(collection(db, 'adminLogs'), {
+        adminEmail: currentAdmin.email,
+        adminUid: currentAdmin.uid,
+        actionType,
+        details,
+        createdAt: serverTimestamp()
+    });
+}
+
 if (logoutBtn) {
     logoutBtn.addEventListener('click', () => signOut(auth));
 }
 
-async function loadUsersMap() {
+async function loadUsers() {
     usersMap.clear();
+    if (warnUserSelect) {
+        warnUserSelect.innerHTML = '<option value="">Выбери пользователя...</option>';
+    }
+
     const snap = await getDocs(collection(db, 'users'));
     snap.forEach((docSnap) => {
         const u = docSnap.data();
-        usersMap.set(u.uid || docSnap.id, u);
+        const uid = u.uid || docSnap.id;
+        usersMap.set(uid, { ...u, uid });
+
+        if (warnUserSelect && uid !== SYSTEM_BOT_UID) {
+            const opt = document.createElement('option');
+            opt.value = uid;
+            const warns = Number(u.warnings || 0);
+            opt.textContent = `${u.displayName || u.username || 'яйцо'} (@${u.username || 'user'}) — пред: ${warns}`;
+            warnUserSelect.appendChild(opt);
+        }
     });
+    renderStats();
 }
 
-function subscribeBotRequests() {
+function subscribeChatsAndRequests() {
     if (unsubChats) unsubChats();
     unsubChats = onSnapshot(collection(db, 'chats'), (snapshot) => {
+        chatsCount = snapshot.size;
+        pendingRequestsCount = 0;
+
         if (!botRequestsList) return;
         botRequestsList.innerHTML = '';
 
         const items = [];
         snapshot.forEach((docSnap) => {
             const data = docSnap.data();
+            if (data?.botAccessRequest?.status === 'pending') {
+                pendingRequestsCount += 1;
+            }
             if (data?.botAccessRequest) {
                 items.push({ id: docSnap.id, ...data });
             }
         });
+
+        renderStats();
 
         if (items.length === 0) {
             botRequestsList.innerHTML = '<p>Запросов пока нет.</p>';
@@ -93,8 +190,8 @@ function subscribeBotRequests() {
                     <div>Статус: <code>${escapeHtml(req.status || 'pending')}</code> · Писать разрешено: <code>${Boolean(chat.canWriteToBot)}</code></div>
                 </div>
                 <div class="admin-request-actions">
-                    <button type="button" class="action-btn" data-action="approve" data-chat-id="${escapeHtml(chat.id)}">разрешить писать</button>
-                    <button type="button" class="action-btn" data-action="close" data-chat-id="${escapeHtml(chat.id)}">закрыть доступ</button>
+                    <button type="button" class="action-btn" data-action="approve" data-chat-id="${escapeHtml(chat.id)}" data-target-uid="${escapeHtml(req.fromUid)}">разрешить писать</button>
+                    <button type="button" class="action-btn" data-action="close" data-chat-id="${escapeHtml(chat.id)}" data-target-uid="${escapeHtml(req.fromUid)}">закрыть доступ</button>
                 </div>
             `;
             botRequestsList.appendChild(row);
@@ -106,7 +203,7 @@ if (botRequestsList) {
     botRequestsList.addEventListener('click', async (e) => {
         const btn = e.target.closest('button[data-action][data-chat-id]');
         if (!btn) return;
-        const { action, chatId } = btn.dataset;
+        const { action, chatId, targetUid } = btn.dataset;
         const isApprove = action === 'approve';
 
         await setDoc(doc(db, 'chats', chatId), {
@@ -114,10 +211,194 @@ if (botRequestsList) {
             'botAccessRequest.status': isApprove ? 'approved' : 'closed',
             'botAccessRequest.updatedAt': serverTimestamp()
         }, { merge: true });
+
+        await logAdminAction(
+            isApprove ? 'bot_access_approved' : 'bot_access_closed',
+            `${isApprove ? 'Разрешил' : 'Закрыл'} доступ к боту для ${usersMap.get(targetUid)?.username || targetUid}`
+        );
+    });
+}
+
+if (warnForm) {
+    warnForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const targetUid = warnUserSelect?.value;
+        const reason = warnReasonInput?.value.trim();
+        if (!targetUid || !reason) return;
+
+        const userRef = doc(db, 'users', targetUid);
+        await setDoc(userRef, {
+            warnings: increment(1),
+            lastWarningReason: reason,
+            warningHistory: arrayUnion({
+                reason,
+                byEmail: currentAdmin.email,
+                createdAt: new Date().toISOString()
+            })
+        }, { merge: true });
+
+        if (warnNotifyDmCheck?.checked && SYSTEM_BOT_UID) {
+            const chatId = getChatId(SYSTEM_BOT_UID, targetUid);
+            const warnMsg = `⚠️ Предупреждение от администрации eg. Причина: ${reason}`;
+            await setDoc(doc(db, 'chats', chatId), {
+                participants: [SYSTEM_BOT_UID, targetUid],
+                lastMessage: warnMsg,
+                updatedAt: serverTimestamp()
+            }, { merge: true });
+            await addDoc(collection(db, 'chats', chatId, 'messages'), {
+                senderUid: SYSTEM_BOT_UID,
+                text: warnMsg,
+                createdAt: serverTimestamp()
+            });
+        }
+
+        const peerName = usersMap.get(targetUid)?.username || targetUid;
+        await logAdminAction('warn_user', `Выдал предупреждение @${peerName}: ${reason}`);
+
+        warnReasonInput.value = '';
+        await loadUsers();
+    });
+}
+
+function subscribeFlaggedPosts() {
+    if (unsubPosts) unsubPosts();
+    unsubPosts = onSnapshot(collection(db, 'posts'), (snapshot) => {
+        postsCount = snapshot.size;
+        const flagged = [];
+
+        snapshot.forEach((docSnap) => {
+            const post = docSnap.data();
+            const hits = detectRuleViolations(post.text || '');
+            if (hits.length > 0) {
+                flagged.push({ id: docSnap.id, hits, ...post });
+            }
+        });
+
+        flaggedPostsCount = flagged.length;
+        renderStats();
+
+        if (!flaggedPostsList) return;
+        flaggedPostsList.innerHTML = '';
+
+        if (flagged.length === 0) {
+            flaggedPostsList.innerHTML = '<p>Постов с нарушениями правил не обнаружено.</p>';
+            return;
+        }
+
+        flagged.forEach((post) => {
+            const row = document.createElement('div');
+            row.className = 'admin-request-item';
+            row.innerHTML = `
+                <div>
+                    <strong>@${escapeHtml(post.username || post.authorName || 'user')}</strong>
+                    <div>Совпадения: <code>${escapeHtml(post.hits.join(', '))}</code></div>
+                    <p>${escapeHtml(post.text || '')}</p>
+                </div>
+                <div class="admin-request-actions">
+                    <button type="button" class="action-btn" data-post-action="warn" data-post-id="${escapeHtml(post.id)}" data-author-uid="${escapeHtml(post.uid || post.authorUid || '')}">пред автору</button>
+                    <button type="button" class="action-btn" data-post-action="delete" data-post-id="${escapeHtml(post.id)}">удалить пост</button>
+                </div>
+            `;
+            flaggedPostsList.appendChild(row);
+        });
+    });
+}
+
+if (flaggedPostsList) {
+    flaggedPostsList.addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-post-action][data-post-id]');
+        if (!btn) return;
+        const { postAction, postId, authorUid } = btn.dataset;
+
+        if (postAction === 'delete') {
+            await deleteDoc(doc(db, 'posts', postId));
+            await logAdminAction('delete_post', `Удалил пост ${postId} за нарушение правил`);
+        } else if (postAction === 'warn' && authorUid && authorUid !== SYSTEM_BOT_UID) {
+            await setDoc(doc(db, 'users', authorUid), {
+                warnings: increment(1),
+                lastWarningReason: 'Нарушение правил в посте',
+                warningHistory: arrayUnion({
+                    reason: 'Нарушение правил в посте',
+                    byEmail: currentAdmin.email,
+                    createdAt: new Date().toISOString()
+                })
+            }, { merge: true });
+            await logAdminAction('warn_post_author', `Выдал предупреждение автору поста ${postId}`);
+            await loadUsers();
+        }
+    });
+}
+
+if (broadcastForm) {
+    broadcastForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = broadcastTextInput?.value.trim();
+        const imageUrl = broadcastImageInput?.value.trim();
+        if (!text || !imageUrl) return;
+
+        if (forbiddenFarms.some(f => text.toLowerCase().includes(f))) {
+            if (broadcastStatus) {
+                broadcastStatus.textContent = 'Рассылка заблокирована фильтром запрещённых сетей.';
+            }
+            return;
+        }
+
+        if (broadcastStatus) broadcastStatus.textContent = 'Отправляем рассылку...';
+
+        let sentCount = 0;
+        for (const [uid] of usersMap.entries()) {
+            if (uid === SYSTEM_BOT_UID) continue;
+            const chatId = getChatId(SYSTEM_BOT_UID, uid);
+            await setDoc(doc(db, 'chats', chatId), {
+                participants: [SYSTEM_BOT_UID, uid],
+                lastMessage: `🖼 ${text}`,
+                updatedAt: serverTimestamp()
+            }, { merge: true });
+
+            await addDoc(collection(db, 'chats', chatId, 'messages'), {
+                senderUid: SYSTEM_BOT_UID,
+                text,
+                imageUrl,
+                isBroadcast: true,
+                createdAt: serverTimestamp()
+            });
+            sentCount += 1;
+        }
+
+        await logAdminAction('broadcast_image', `Отправил рассылку с картинкой (${sentCount} получателям)`);
+        broadcastTextInput.value = '';
+        broadcastImageInput.value = '';
+        if (broadcastStatus) {
+            broadcastStatus.textContent = `Готово: отправлено ${sentCount} пользователям.`;
+        }
+    });
+}
+
+function subscribeAdminLogs() {
+    if (unsubLogs) unsubLogs();
+    const q = query(collection(db, 'adminLogs'), orderBy('createdAt', 'desc'), limit(25));
+    unsubLogs = onSnapshot(q, (snapshot) => {
+        if (!adminLogsList) return;
+        adminLogsList.innerHTML = '';
+        if (snapshot.empty) {
+            adminLogsList.innerHTML = '<p>Действий пока не зафиксировано.</p>';
+            return;
+        }
+        snapshot.forEach((docSnap) => {
+            const log = docSnap.data();
+            const row = document.createElement('div');
+            row.className = 'admin-log-item';
+            row.innerHTML = `
+                <code>${escapeHtml(log.actionType || 'action')}</code>
+                <span>${escapeHtml(log.details || '')}</span>
+            `;
+            adminLogsList.appendChild(row);
+        });
     });
 }
 
 onAuthStateChanged(auth, async (user) => {
+    currentAdmin = user;
     const isAdmin = isAdminUser(user);
     if (logoutBtn) logoutBtn.style.display = user ? 'inline-block' : 'none';
 
@@ -125,11 +406,16 @@ onAuthStateChanged(auth, async (user) => {
         if (deniedCard) deniedCard.style.display = 'block';
         if (adminPanel) adminPanel.style.display = 'none';
         if (unsubChats) unsubChats();
+        if (unsubPosts) unsubPosts();
+        if (unsubLogs) unsubLogs();
         return;
     }
 
     if (deniedCard) deniedCard.style.display = 'none';
     if (adminPanel) adminPanel.style.display = 'block';
-    await loadUsersMap();
-    subscribeBotRequests();
+
+    await loadUsers();
+    subscribeChatsAndRequests();
+    subscribeFlaggedPosts();
+    subscribeAdminLogs();
 });

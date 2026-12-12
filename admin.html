@@ -18,15 +18,55 @@
 
     <div class="container">
         <div id="deniedCard" class="card" style="display: none;">
-            <h3>🚫Доступ закрыт</h3>
-            <p>Эта панель доступна только администратору.</p>
+            <h3>Доступ закрыт</h3>
+            <p>Эта панель доступна только администратору (viktorhridin24@gmail.com).</p>
             <a href="index.html" class="action-btn">на главную</a>
         </div>
 
         <div id="adminPanel" style="display: none;">
             <div class="card">
+                <h3>Статистика курятника</h3>
+                <div id="adminStats" class="admin-stats-grid"></div>
+            </div>
+
+            <div class="card">
                 <h3>Запросы к боту</h3>
                 <div id="botRequestsList" class="admin-requests-list"></div>
+            </div>
+
+            <div class="card">
+                <h3>Выдать предупреждение с причиной</h3>
+                <form id="warnForm" class="admin-form">
+                    <select id="warnUserSelect" required>
+                        <option value="">Выбери пользователя...</option>
+                    </select>
+                    <input type="text" id="warnReasonInput" placeholder="Причина предупреждения..." maxlength="200" required>
+                    <label class="admin-checkbox">
+                        <input type="checkbox" id="warnNotifyDmCheck" checked>
+                        <span>написать от @eg в личку</span>
+                    </label>
+                    <button type="submit" class="action-btn">выдать предупреждение</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3>Посты с нарушениями правил</h3>
+                <div id="flaggedPostsList" class="admin-requests-list"></div>
+            </div>
+
+            <div class="card">
+                <h3>Отправить всем сообщение с картинкой</h3>
+                <form id="broadcastForm" class="admin-form">
+                    <textarea id="broadcastTextInput" rows="3" placeholder="Текст рассылки от @eg..." required></textarea>
+                    <input type="url" id="broadcastImageInput" placeholder="Ссылка на картинку (https://...)">
+                    <button type="submit" class="action-btn">отправить всем</button>
+                </form>
+                <p id="broadcastStatus" class="bot-request-status"></p>
+            </div>
+
+            <div class="card">
+                <h3>Активные действия (лог админки)</h3>
+                <div id="adminLogsList" class="admin-logs-list"></div>
             </div>
         </div>
     </div>
