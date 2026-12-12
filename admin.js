@@ -1,11 +1,6 @@
 const CDN = 'https://www.gstatic.com/firebasejs/11.0.2';
 const SYSTEM_BOT_UID = 'N7AdZLV0p8Yddf6nsqTaRtwuZu53';
 const ADMIN_EMAIL = 'viktorhridin24@gmail.com';
-const userReportsList = document.getElementById('userReportsList');
-
-let pendingReportsCount = 0;
-let unsubReports = null;
-
 
 const { initializeApp } = await import(`${CDN}/firebase-app.js`);
 const {
@@ -59,10 +54,14 @@ const warnUserSelect = document.getElementById('warnUserSelect');
 const warnReasonInput = document.getElementById('warnReasonInput');
 const warnNotifyDmCheck = document.getElementById('warnNotifyDmCheck');
 const flaggedPostsList = document.getElementById('flaggedPostsList');
+const userReportsList = document.getElementById('userReportsList');
 const broadcastForm = document.getElementById('broadcastForm');
 const broadcastTextInput = document.getElementById('broadcastTextInput');
 const broadcastImageInput = document.getElementById('broadcastImageInput');
 const broadcastStatus = document.getElementById('broadcastStatus');
+const verifyForm = document.getElementById('verifyForm');
+const verifyUserSelect = document.getElementById('verifyUserSelect');
+const revokeVerifyBtn = document.getElementById('revokeVerifyBtn');
 const adminLogsList = document.getElementById('adminLogsList');
 
 let currentAdmin = null;
@@ -71,8 +70,10 @@ let chatsCount = 0;
 let pendingRequestsCount = 0;
 let postsCount = 0;
 let flaggedPostsCount = 0;
+let pendingReportsCount = 0;
 let unsubChats = null;
 let unsubPosts = null;
+let unsubReports = null;
 let unsubLogs = null;
 
 function isAdminUser(user) {
@@ -80,11 +81,15 @@ function isAdminUser(user) {
 }
 
 function escapeHtml(str) {
-    return String(str)
+    return String(str ?? '')
         .replace(/&/g, '&')
         .replace(/</g, '<')
         .replace(/>/g, '>')
         .replace(/"/g, '"');
+}
+
+function escapeRegExp(str) {
+    return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function getChatId(uidA, uidB) {
@@ -92,8 +97,11 @@ function getChatId(uidA, uidB) {
 }
 
 function detectRuleViolations(text) {
-    const lower = String(text || '').toLowerCase();
-    return ruleViolationWords.filter(word => lower.includes(word));
+    const source = String(text || '');
+    return ruleViolationWords.filter((word) => {
+        const pattern = new RegExp(`(^|[^а-яёa-z0-9_])${escapeRegExp(word)}([^а-яёa-z0-9_]|$)`, 'i');
+        return pattern.test(source);
+    });
 }
 
 function renderStats() {
@@ -114,7 +122,6 @@ function renderStats() {
     `;
 }
 
-
 async function logAdminAction(actionType, details) {
     if (!currentAdmin) return;
     await addDoc(collection(db, 'adminLogs'), {
@@ -131,10 +138,45 @@ if (logoutBtn) {
 }
 
 async function loadUsers() {
+    usersMap.clear();
+    const seenUids = new Set();
 
-    const verifyForm = document.getElementById('verifyForm');
-const verifyUserSelect = document.getElementById('verifyUserSelect');
-const revokeVerifyBtn = document.getElementById('revokeVerifyBtn');
+    if (warnUserSelect) {
+        warnUserSelect.innerHTML = '<option value="">Выбери пользователя...</option>';
+    }
+    if (verifyUserSelect) {
+        verifyUserSelect.innerHTML = '<option value="">Выбери пользователя...</option>';
+    }
+
+    const snap = await getDocs(collection(db, 'users'));
+    snap.forEach((docSnap) => {
+        const u = docSnap.data();
+        const uid = u.uid || docSnap.id;
+        if (!uid || seenUids.has(uid)) return;
+        seenUids.add(uid);
+
+        usersMap.set(uid, { ...u, uid });
+        if (uid === SYSTEM_BOT_UID) return;
+
+        const label = `${u.displayName || u.username || 'яйцо'} (@${u.username || 'user'})`;
+
+        if (warnUserSelect) {
+            const opt = document.createElement('option');
+            opt.value = uid;
+            opt.textContent = `${label} — пред: ${Number(u.warnings || 0)}`;
+            warnUserSelect.appendChild(opt);
+        }
+
+        if (verifyUserSelect) {
+            const vOpt = document.createElement('option');
+            vOpt.value = uid;
+            vOpt.textContent = `${label}${u.verified ? ' ✓' : ''}`;
+            verifyUserSelect.appendChild(vOpt);
+        }
+    });
+
+    renderStats();
+}
 
 async function setUserVerified(targetUid, state) {
     if (!targetUid) return;
@@ -161,28 +203,6 @@ if (revokeVerifyBtn) {
     revokeVerifyBtn.addEventListener('click', async () => {
         await setUserVerified(verifyUserSelect?.value, false);
     });
-}
-
-    usersMap.clear();
-    if (warnUserSelect) {
-        warnUserSelect.innerHTML = '<option value="">Выбери пользователя...</option>';
-    }
-
-    const snap = await getDocs(collection(db, 'users'));
-    snap.forEach((docSnap) => {
-        const u = docSnap.data();
-        const uid = u.uid || docSnap.id;
-        usersMap.set(uid, { ...u, uid });
-
-        if (warnUserSelect && uid !== SYSTEM_BOT_UID) {
-            const opt = document.createElement('option');
-            opt.value = uid;
-            const warns = Number(u.warnings || 0);
-            opt.textContent = `${u.displayName || u.username || 'яйцо'} (@${u.username || 'user'}) — пред: ${warns}`;
-            warnUserSelect.appendChild(opt);
-        }
-    });
-    renderStats();
 }
 
 function subscribeChatsAndRequests() {
@@ -368,97 +388,6 @@ if (flaggedPostsList) {
     });
 }
 
-if (broadcastForm) {
-    broadcastForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const text = broadcastTextInput?.value.trim();
-        const imageUrl = broadcastImageInput?.value.trim();
-        if (!text || !imageUrl) return;
-
-        if (forbiddenFarms.some(f => text.toLowerCase().includes(f))) {
-            if (broadcastStatus) {
-                broadcastStatus.textContent = 'Рассылка заблокирована фильтром запрещённых сетей.';
-            }
-            return;
-        }
-
-        if (broadcastStatus) broadcastStatus.textContent = 'Отправляем рассылку...';
-
-        let sentCount = 0;
-        for (const [uid] of usersMap.entries()) {
-            if (uid === SYSTEM_BOT_UID) continue;
-            const chatId = getChatId(SYSTEM_BOT_UID, uid);
-            await setDoc(doc(db, 'chats', chatId), {
-                participants: [SYSTEM_BOT_UID, uid],
-                lastMessage: `🖼 ${text}`,
-                updatedAt: serverTimestamp()
-            }, { merge: true });
-
-            await addDoc(collection(db, 'chats', chatId, 'messages'), {
-                senderUid: SYSTEM_BOT_UID,
-                text,
-                imageUrl,
-                isBroadcast: true,
-                createdAt: serverTimestamp()
-            });
-            sentCount += 1;
-        }
-
-        await logAdminAction('broadcast_image', `Отправил рассылку с картинкой (${sentCount} получателям)`);
-        broadcastTextInput.value = '';
-        broadcastImageInput.value = '';
-        if (broadcastStatus) {
-            broadcastStatus.textContent = `Готово: отправлено ${sentCount} пользователям.`;
-        }
-    });
-}
-
-function subscribeAdminLogs() {
-    if (unsubLogs) unsubLogs();
-    const q = query(collection(db, 'adminLogs'), orderBy('createdAt', 'desc'), limit(25));
-    unsubLogs = onSnapshot(q, (snapshot) => {
-        if (!adminLogsList) return;
-        adminLogsList.innerHTML = '';
-        if (snapshot.empty) {
-            adminLogsList.innerHTML = '<p>Действий пока не зафиксировано.</p>';
-            return;
-        }
-        snapshot.forEach((docSnap) => {
-            const log = docSnap.data();
-            const row = document.createElement('div');
-            row.className = 'admin-log-item';
-            row.innerHTML = `
-                <code>${escapeHtml(log.actionType || 'action')}</code>
-                <span>${escapeHtml(log.details || '')}</span>
-            `;
-            adminLogsList.appendChild(row);
-        });
-    });
-}
-
-onAuthStateChanged(auth, async (user) => {
-    currentAdmin = user;
-    const isAdmin = isAdminUser(user);
-    if (logoutBtn) logoutBtn.style.display = user ? 'inline-block' : 'none';
-
-    if (!isAdmin) {
-        if (deniedCard) deniedCard.style.display = 'block';
-        if (adminPanel) adminPanel.style.display = 'none';
-        if (unsubChats) unsubChats();
-        if (unsubPosts) unsubPosts();
-        if (unsubLogs) unsubLogs();
-        return;
-    }
-
-    if (deniedCard) deniedCard.style.display = 'none';
-    if (adminPanel) adminPanel.style.display = 'block';
-
-    await loadUsers();
-    subscribeChatsAndRequests();
-    subscribeFlaggedPosts();
-    subscribeAdminLogs();
-});
-
 function subscribeUserReports() {
     if (unsubReports) unsubReports();
     const q = query(collection(db, 'reports'), orderBy('createdAt', 'desc'), limit(40));
@@ -553,3 +482,96 @@ if (userReportsList) {
         }
     });
 }
+
+if (broadcastForm) {
+    broadcastForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = broadcastTextInput?.value.trim();
+        const imageUrl = broadcastImageInput?.value.trim();
+        if (!text) return;
+
+        if (forbiddenFarms.some(f => text.toLowerCase().includes(f))) {
+            if (broadcastStatus) {
+                broadcastStatus.textContent = 'Рассылка заблокирована фильтром запрещённых сетей.';
+            }
+            return;
+        }
+
+        if (broadcastStatus) broadcastStatus.textContent = 'Отправляем рассылку...';
+
+        let sentCount = 0;
+        for (const [uid] of usersMap.entries()) {
+            if (uid === SYSTEM_BOT_UID) continue;
+            const chatId = getChatId(SYSTEM_BOT_UID, uid);
+            await setDoc(doc(db, 'chats', chatId), {
+                participants: [SYSTEM_BOT_UID, uid],
+                lastMessage: imageUrl ? `🖼 ${text}` : text,
+                updatedAt: serverTimestamp()
+            }, { merge: true });
+
+            await addDoc(collection(db, 'chats', chatId, 'messages'), {
+                senderUid: SYSTEM_BOT_UID,
+                text,
+                imageUrl: imageUrl || '',
+                isBroadcast: true,
+                createdAt: serverTimestamp()
+            });
+            sentCount += 1;
+        }
+
+        await logAdminAction('broadcast_image', `Отправил рассылку (${sentCount} получателям)`);
+        broadcastTextInput.value = '';
+        if (broadcastImageInput) broadcastImageInput.value = '';
+        if (broadcastStatus) {
+            broadcastStatus.textContent = `Готово: отправлено ${sentCount} пользователям.`;
+        }
+    });
+}
+
+function subscribeAdminLogs() {
+    if (unsubLogs) unsubLogs();
+    const q = query(collection(db, 'adminLogs'), orderBy('createdAt', 'desc'), limit(25));
+    unsubLogs = onSnapshot(q, (snapshot) => {
+        if (!adminLogsList) return;
+        adminLogsList.innerHTML = '';
+        if (snapshot.empty) {
+            adminLogsList.innerHTML = '<p>Действий пока не зафиксировано.</p>';
+            return;
+        }
+        snapshot.forEach((docSnap) => {
+            const log = docSnap.data();
+            const row = document.createElement('div');
+            row.className = 'admin-log-item';
+            row.innerHTML = `
+                <code>${escapeHtml(log.actionType || 'action')}</code>
+                <span>${escapeHtml(log.details || '')}</span>
+            `;
+            adminLogsList.appendChild(row);
+        });
+    });
+}
+
+onAuthStateChanged(auth, async (user) => {
+    currentAdmin = user;
+    const isAdmin = isAdminUser(user);
+    if (logoutBtn) logoutBtn.style.display = user ? 'inline-block' : 'none';
+
+    if (!isAdmin) {
+        if (deniedCard) deniedCard.style.display = 'block';
+        if (adminPanel) adminPanel.style.display = 'none';
+        if (unsubChats) unsubChats();
+        if (unsubPosts) unsubPosts();
+        if (unsubReports) unsubReports();
+        if (unsubLogs) unsubLogs();
+        return;
+    }
+
+    if (deniedCard) deniedCard.style.display = 'none';
+    if (adminPanel) adminPanel.style.display = 'block';
+
+    await loadUsers();
+    subscribeChatsAndRequests();
+    subscribeFlaggedPosts();
+    subscribeUserReports();
+    subscribeAdminLogs();
+});

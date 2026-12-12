@@ -91,13 +91,6 @@ function renderNotFound(message = 'Профиль не найден') {
 }
 
 function renderProfile(targetData, currentUserData) {
-
-// Внутри renderProfile:
-if (profName) {
-    const safeName = escapeHtml(targetData.displayName || targetData.username || 'яйцо');
-    profName.innerHTML = `${safeName}${getVerifiedBadgeHtml(targetData)}`;
-}
-
     viewedUser = targetData;
     const isOwn = Boolean(currentUser && currentUser.uid === targetData.uid);
 
@@ -105,7 +98,8 @@ if (profName) {
         profAvatar.src = targetData.avatarUrl || 'https://i.postimg.cc/8z7Y1x2L/egg-default.png';
     }
     if (profName) {
-        profName.textContent = targetData.displayName || targetData.username || 'яйцо';
+        const safeName = escapeHtml(targetData.displayName || targetData.username || 'яйцо');
+        profName.innerHTML = `${safeName}${getVerifiedBadgeHtml(targetData)}`;
     }
     if (profUsername) {
         profUsername.textContent = targetData.username ? `@${targetData.username}` : '';
@@ -128,7 +122,6 @@ if (profName) {
         profDetails.innerHTML = rows.join('');
     }
 
-    // Проверка взаимной подписки
     const myFollowing = Array.isArray(currentUserData?.following) ? currentUserData.following : [];
     const theirFollowing = Array.isArray(targetData.following) ? targetData.following : [];
     const iFollowThem = Boolean(currentUser && myFollowing.includes(targetData.uid));
@@ -160,7 +153,6 @@ if (profName) {
             ? 'inline-block'
             : 'none';
     }
-    
 }
 
 async function resolveTargetUser(user) {
