@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>личка - eg</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <a href="index.html">лента</a>
+        <a href="profile.html">профиль</a>
+        <a href="messages.html">личка</a>
+        <button id="logoutBtn" style="color: red; display: none;">выйти</button>
+    </header>
+
+    <div class="container">
+        <div id="needAuthCard" class="card" style="display: none;">
+            <h3>Нужно войти в яйцо</h3>
+            <p>Чтобы писать в личку, зайди в свой аккаунт на главной странице.</p>
+            <a href="index.html" class="action-btn">на ленту</a>
+        </div>
+
+        <div id="dmSection" style="display: none;">
+            <div class="card">
+                <h3>начать новый диалог</h3>
+                <div class="dm-start-row">
+                    <select id="userSelect">
+                        <option value="">выбери собеседника...</option>
+                    </select>
+                    <button type="button" id="startChatBtn" class="action-btn">открыть чат</button>
+                </div>
+                <div id="chatsList" class="chats-list"></div>
+            </div>
+
+            <div class="card">
+                <h3 id="chatTitle">выбери чат</h3>
+                <div id="chatMessages" class="chat-messages"></div>
+                <form id="messageForm" class="message-form" style="display: none;">
+                    <input type="text" id="messageInput" placeholder="Напиши сообщение..." required>
+                    <button type="submit" class="action-btn">отправить</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="messages.js"></script>
+</body>
+</html>
