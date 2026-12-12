@@ -82,7 +82,7 @@ async function ensureUserDoc(user) {
             email: user.email,
             displayName: defaultUsername,
             username: defaultUsername.toLowerCase(),
-            avatarUrl: "https://i.postimg.cc/0y0y0y0y/egg-placeholder.png",
+            avatarUrl: "https://i.postimg.cc/c12nS5Gc/avatarka-eg-klassik.png",
             xp: 0
         };
         await setDoc(userRef, initialData);
@@ -96,7 +96,7 @@ onAuthStateChanged(auth, async (user) => {
         try {
             currentUserProfile = await ensureUserDoc(user);
         } catch (err) {
-            console.error('Ошибка загрузки профиля из Firestore:', err);
+            console.error('Ошибка загрузки профиля:', err);
         }
         if (regBlock) regBlock.style.display = 'none';
         if (feedSection) feedSection.style.display = 'block';
