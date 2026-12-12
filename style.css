@@ -253,17 +253,24 @@ button.action-btn:hover {
 .chat-messages {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    max-height: 320px;
+    gap: 8px;
+    overflow-x: hidden;
     overflow-y: auto;
-    margin: 10px 0;
 }
 
 .dm-msg {
     max-width: 75%;
-    padding: 8px 10px;
-    border-radius: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
+
+.dm-msg span {
+    display: block;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
 
 .dm-msg.is-mine {
     align-self: flex-end;
