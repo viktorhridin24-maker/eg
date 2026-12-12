@@ -184,6 +184,8 @@ if (logoutBtn) {
 }
 
 if (postForm) {
+    const submitBtn = postForm.querySelector('button[type="submit"]');
+
     postForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const user = auth.currentUser;
@@ -220,6 +222,8 @@ if (postForm) {
             }
         }
 
+        if (submitBtn) submitBtn.disabled = true;
+
         try {
             const profile = await ensureUserDoc(user);
             const currentXp = Number(profile.xp || 0);
@@ -236,22 +240,31 @@ if (postForm) {
                 createdAt: serverTimestamp()
             });
 
-            await updateDoc(doc(db, 'users', user.uid), {
-                xp: increment(5)
-            });
-
-            currentUserProfile = { ...profile, xp: currentXp + 5 };
             postText.value = '';
             if (pollQuestionInput) pollQuestionInput.value = '';
             if (pollOption1Input) pollOption1Input.value = '';
             if (pollOption2Input) pollOption2Input.value = '';
             if (pollOption3Input) pollOption3Input.value = '';
             if (pollCreator) pollCreator.style.display = 'none';
+
+            try {
+                await updateDoc(doc(db, 'users', user.uid), {
+                    xp: increment(5)
+                });
+                currentUserProfile = { ...profile, xp: currentXp + 5 };
+            } catch (xpError) {
+                console.error('Пост создан, но не удалось начислить XP:', xpError);
+                currentUserProfile = profile;
+            }
         } catch (error) {
+            console.error('Ошибка публикации поста:', error);
             alert('Ошибка публикации поста: ' + error.message);
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
         }
     });
 }
+
 
 
 function subscribeFeed() {
