@@ -1,6 +1,5 @@
 const CDN = 'https://www.gstatic.com/firebasejs/11.0.2';
 const { formatPostText, renderPollHtml, togglePollVote, sanitizeImageUrl, renderPostImageHtml } = await import('./post-extras.js');
-const postImageUrlInput = document.getElementById('postImageUrl');
 
 const { initializeApp } = await import(`${CDN}/firebase-app.js`);
 const {
@@ -69,6 +68,7 @@ const regBlock = document.querySelector('.startregistration');
 const feedSection = document.getElementById('feedSection');
 const postForm = document.getElementById('postForm');
 const postText = document.getElementById('postText');
+const postImageUrlInput = document.getElementById('postImageUrl');
 const postsList = document.getElementById('postsList');
 
 const togglePollBtn = document.getElementById('togglePollBtn');
@@ -98,7 +98,6 @@ document.querySelectorAll('.fmt-btn').forEach((btn) => {
         postText.focus();
     });
 });
-
 
 let currentUserProfile = null;
 let unsubscribePosts = null;
@@ -189,8 +188,10 @@ if (postForm) {
         e.preventDefault();
         const user = auth.currentUser;
         if (!user) return;
-        const text = postText.value.trim();
-        const rawImageUrl = postImageUrlInput ? postImageUrlInput.value.trim() : '';
+
+        const imageInputEl = postImageUrlInput || document.getElementById('postImageUrl');
+        const text = postText ? postText.value.trim() : '';
+        const rawImageUrl = imageInputEl ? imageInputEl.value.trim() : '';
         const imageUrl = sanitizeImageUrl(rawImageUrl);
 
         if (!text && !imageUrl) return;
@@ -248,8 +249,8 @@ if (postForm) {
                 createdAt: serverTimestamp()
             });
 
-            postText.value = '';
-            if (postImageUrlInput) postImageUrlInput.value = '';
+            if (postText) postText.value = '';
+            if (imageInputEl) imageInputEl.value = '';
             if (pollQuestionInput) pollQuestionInput.value = '';
             if (pollOption1Input) pollOption1Input.value = '';
             if (pollOption2Input) pollOption2Input.value = '';
@@ -273,8 +274,6 @@ if (postForm) {
         }
     });
 }
-
-
 
 function subscribeFeed() {
     if (!postsList) return;
