@@ -131,6 +131,38 @@ if (logoutBtn) {
 }
 
 async function loadUsers() {
+
+    const verifyForm = document.getElementById('verifyForm');
+const verifyUserSelect = document.getElementById('verifyUserSelect');
+const revokeVerifyBtn = document.getElementById('revokeVerifyBtn');
+
+async function setUserVerified(targetUid, state) {
+    if (!targetUid) return;
+    await setDoc(doc(db, 'users', targetUid), {
+        verified: state
+    }, { merge: true });
+
+    const peerName = usersMap.get(targetUid)?.username || targetUid;
+    await logAdminAction(
+        state ? 'verify_user' : 'unverify_user',
+        `${state ? 'Выдал' : 'Снял'} галочку-яичко пользователю @${peerName}`
+    );
+    await loadUsers();
+}
+
+if (verifyForm) {
+    verifyForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await setUserVerified(verifyUserSelect?.value, true);
+    });
+}
+
+if (revokeVerifyBtn) {
+    revokeVerifyBtn.addEventListener('click', async () => {
+        await setUserVerified(verifyUserSelect?.value, false);
+    });
+}
+
     usersMap.clear();
     if (warnUserSelect) {
         warnUserSelect.innerHTML = '<option value="">Выбери пользователя...</option>';

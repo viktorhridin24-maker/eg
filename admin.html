@@ -70,6 +70,20 @@
                 <p id="broadcastStatus" class="bot-request-status"></p>
             </div>
 
+                        <div class="card">
+                <h3>Верификация (галочка-яичко)</h3>
+                <form id="verifyForm" class="admin-form">
+                    <select id="verifyUserSelect" required>
+                        <option value="">Выбери пользователя...</option>
+                    </select>
+                    <div class="admin-request-actions">
+                        <button type="submit" data-verify-mode="grant" class="action-btn">выдать галочку</button>
+                        <button type="button" id="revokeVerifyBtn" class="action-btn">снять галочку</button>
+                    </div>
+                </form>
+            </div>
+
+
             <div class="card">
                 <h3>Активные действия (лог админки)</h3>
                 <div id="adminLogsList" class="admin-logs-list"></div>

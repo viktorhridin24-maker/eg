@@ -25,6 +25,7 @@ const {
 } = await import(`${CDN}/firebase-firestore.js`);
 
 import { firebaseConfig } from './registration.js';
+import { getVerifiedBadgeHtml } from './badges.js';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -90,6 +91,13 @@ function renderNotFound(message = 'Профиль не найден') {
 }
 
 function renderProfile(targetData, currentUserData) {
+
+// Внутри renderProfile:
+if (profName) {
+    const safeName = escapeHtml(targetData.displayName || targetData.username || 'яйцо');
+    profName.innerHTML = `${safeName}${getVerifiedBadgeHtml(targetData)}`;
+}
+
     viewedUser = targetData;
     const isOwn = Boolean(currentUser && currentUser.uid === targetData.uid);
 
@@ -152,6 +160,7 @@ function renderProfile(targetData, currentUserData) {
             ? 'inline-block'
             : 'none';
     }
+    
 }
 
 async function resolveTargetUser(user) {
