@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>настройки - eg</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <a href="index.html">лента</a>
+        <a href="profile.html">профиль</a>
+        <a href="messages.html">личка</a>
+        <a href="settings.html">настройки</a>
+        <button id="logoutBtn" style="color: red; display: none;">выйти</button>
+    </header>
+
+    <div class="container">
+        <div class="card" id="settingsCard">
+            <h3>Настройки профиля</h3>
+            <form id="settingsForm" class="admin-form">
+                <label>Имя</label>
+                <input type="text" id="displayNameInput" maxlength="40" required>
+
+                <label>Юзернейм (без @)</label>
+                <input type="text" id="usernameInput" pattern="[a-zA-Z0-9_]+" maxlength="24" required>
+
+                <label>Аватарка (прямая ссылка с postimages.org)</label>
+                <input type="url" id="avatarUrlInput" placeholder="https://i.postimg.cc/...">
+
+                <label>Хобби</label>
+                <input type="text" id="hobbiesInput" placeholder="код, игры, курятник..." maxlength="120">
+
+                <label>Пол</label>
+                <select id="genderInput">
+                    <option value="">не указан</option>
+                    <option value="мужской">мужской</option>
+                    <option value="женский">женский</option>
+                    <option value="другой">другой</option>
+                </select>
+
+                <label>Местоимения</label>
+                <input type="text" id="pronounsInput" placeholder="он/его, она/её, они/их..." maxlength="30">
+
+                <button type="submit" class="action-btn">сохранить настройки</button>
+            </form>
+            <p id="settingsStatus" class="bot-request-status"></p>
+        </div>
+    </div>
+
+    <script type="module" src="settings.js"></script>
+</body>
+</html>

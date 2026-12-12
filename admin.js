@@ -1,6 +1,11 @@
 const CDN = 'https://www.gstatic.com/firebasejs/11.0.2';
 const SYSTEM_BOT_UID = 'N7AdZLV0p8Yddf6nsqTaRtwuZu53';
 const ADMIN_EMAIL = 'viktorhridin24@gmail.com';
+const userReportsList = document.getElementById('userReportsList');
+
+let pendingReportsCount = 0;
+let unsubReports = null;
+
 
 const { initializeApp } = await import(`${CDN}/firebase-app.js`);
 const {
@@ -104,9 +109,11 @@ function renderStats() {
         <div class="stat-box"><strong>${pendingRequestsCount}</strong><span>запросов к боту</span></div>
         <div class="stat-box"><strong>${postsCount}</strong><span>постов</span></div>
         <div class="stat-box"><strong>${flaggedPostsCount}</strong><span>нарушений</span></div>
+        <div class="stat-box"><strong>${pendingReportsCount}</strong><span>жалоб</span></div>
         <div class="stat-box"><strong>${totalWarnings}</strong><span>предупреждений</span></div>
     `;
 }
+
 
 async function logAdminAction(actionType, details) {
     if (!currentAdmin) return;
@@ -419,3 +426,98 @@ onAuthStateChanged(auth, async (user) => {
     subscribeFlaggedPosts();
     subscribeAdminLogs();
 });
+
+function subscribeUserReports() {
+    if (unsubReports) unsubReports();
+    const q = query(collection(db, 'reports'), orderBy('createdAt', 'desc'), limit(40));
+    unsubReports = onSnapshot(q, (snapshot) => {
+        const reports = [];
+        let openCount = 0;
+
+        snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            if ((data.status || 'pending') === 'pending') {
+                openCount += 1;
+            }
+            reports.push({ id: docSnap.id, ...data });
+        });
+
+        pendingReportsCount = openCount;
+        renderStats();
+
+        if (!userReportsList) return;
+        userReportsList.innerHTML = '';
+
+        if (reports.length === 0) {
+            userReportsList.innerHTML = '<p>Жалоб пока нет.</p>';
+            return;
+        }
+
+        reports.forEach((rep) => {
+            const targetUser = usersMap.get(rep.targetUid);
+            const reporterUser = usersMap.get(rep.reporterUid);
+            const targetLabel = targetUser?.username
+                ? `@${targetUser.username}`
+                : (rep.targetUsername ? `@${rep.targetUsername}` : rep.targetUid || 'пользователь');
+            const reporterLabel = reporterUser?.username
+                ? `@${reporterUser.username}`
+                : (rep.reporterEmail || rep.reporterUid || 'кто-то');
+
+            const row = document.createElement('div');
+            row.className = 'admin-request-item';
+            row.innerHTML = `
+                <div>
+                    <strong>На: ${escapeHtml(targetLabel)}</strong>
+                    <span>(от ${escapeHtml(reporterLabel)})</span>
+                    <div>Причина: <strong>${escapeHtml(rep.reason || '')}</strong></div>
+                    <div>Статус: <code>${escapeHtml(rep.status || 'pending')}</code></div>
+                </div>
+                <div class="admin-request-actions">
+                    <button type="button" class="action-btn" data-report-action="warn" data-report-id="${escapeHtml(rep.id)}" data-target-uid="${escapeHtml(rep.targetUid || '')}" data-reason="${escapeHtml(rep.reason || 'Жалоба модератора')}">выдать пред</button>
+                    <button type="button" class="action-btn" data-report-action="resolve" data-report-id="${escapeHtml(rep.id)}" data-target-label="${escapeHtml(targetLabel)}">закрыть</button>
+                    <button type="button" class="action-btn" data-report-action="delete" data-report-id="${escapeHtml(rep.id)}" data-target-label="${escapeHtml(targetLabel)}">удалить</button>
+                </div>
+            `;
+            userReportsList.appendChild(row);
+        });
+    });
+}
+
+if (userReportsList) {
+    userReportsList.addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-report-action][data-report-id]');
+        if (!btn) return;
+        const { reportAction, reportId, targetUid, targetLabel, reason } = btn.dataset;
+        const reportRef = doc(db, 'reports', reportId);
+
+        if (reportAction === 'warn' && targetUid && targetUid !== SYSTEM_BOT_UID) {
+            const warnReason = `По жалобе: ${reason}`;
+            await setDoc(doc(db, 'users', targetUid), {
+                warnings: increment(1),
+                lastWarningReason: warnReason,
+                warningHistory: arrayUnion({
+                    reason: warnReason,
+                    byEmail: currentAdmin.email,
+                    createdAt: new Date().toISOString()
+                })
+            }, { merge: true });
+
+            await setDoc(reportRef, {
+                status: 'resolved',
+                resolvedAt: serverTimestamp()
+            }, { merge: true });
+
+            await logAdminAction('warn_from_report', `Выдал предупреждение ${usersMap.get(targetUid)?.username || targetUid} по жалобе`);
+            await loadUsers();
+        } else if (reportAction === 'resolve') {
+            await setDoc(reportRef, {
+                status: 'resolved',
+                resolvedAt: serverTimestamp()
+            }, { merge: true });
+            await logAdminAction('resolve_report', `Закрыл жалобу на ${targetLabel || reportId}`);
+        } else if (reportAction === 'delete') {
+            await deleteDoc(reportRef);
+            await logAdminAction('delete_report', `Удалил жалобу на ${targetLabel || reportId}`);
+        }
+    });
+}

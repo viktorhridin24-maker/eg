@@ -155,6 +155,12 @@ onAuthStateChanged(auth, async (user) => {
             adminNavLink.style.display = ADMIN_UIDS.includes(user.uid) ? 'inline' : 'none';
         }
         await loadUsers();
+        const preselectUid = new URLSearchParams(window.location.search).get('uid');
+if (preselectUid && preselectUid !== user.uid) {
+    if (userSelect) userSelect.value = preselectUid;
+    await openChatWith(preselectUid);
+}
+
         subscribeChats(user.uid);
     } else {
         if (needAuthCard) needAuthCard.style.display = 'block';
@@ -169,14 +175,20 @@ onAuthStateChanged(auth, async (user) => {
 
 async function loadUsers() {
     usersMap.clear();
+    const seenUids = new Set();
+
     if (userSelect) {
         userSelect.innerHTML = '<option value="">Выбери собеседника...</option>';
     }
+
     const snap = await getDocs(collection(db, 'users'));
     snap.forEach((docSnap) => {
         const u = docSnap.data();
         const uid = u.uid || docSnap.id;
-        usersMap.set(uid, u);
+        if (!uid || seenUids.has(uid)) return;
+        seenUids.add(uid);
+
+        usersMap.set(uid, { ...u, uid });
         if (currentUser && uid !== currentUser.uid && userSelect) {
             const opt = document.createElement('option');
             opt.value = uid;
