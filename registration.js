@@ -1,7 +1,6 @@
 const CDN = 'https://www.gstatic.com/firebasejs/11.0.2';
-const { formatPostText, renderPollHtml, togglePollVote } = await import('./post-extras.js');
-
-
+const { formatPostText, renderPollHtml, togglePollVote, sanitizeImageUrl, renderPostImageHtml } = await import('./post-extras.js');
+const postImageUrlInput = document.getElementById('postImageUrl');
 
 const { initializeApp } = await import(`${CDN}/firebase-app.js`);
 const {
@@ -191,10 +190,18 @@ if (postForm) {
         const user = auth.currentUser;
         if (!user) return;
         const text = postText.value.trim();
-        if (!text) return;
+        const rawImageUrl = postImageUrlInput ? postImageUrlInput.value.trim() : '';
+        const imageUrl = sanitizeImageUrl(rawImageUrl);
+
+        if (!text && !imageUrl) return;
 
         if (isEnemy(text)) {
             alert('Пост заблокирован: обнаружены запрещённые сети.');
+            return;
+        }
+
+        if (rawImageUrl && !imageUrl) {
+            alert('Ссылка на картинку должна начинаться с http:// или https://.');
             return;
         }
 
@@ -236,11 +243,13 @@ if (postForm) {
                 avatarUrl: profile.avatarUrl,
                 rankTitle: `${rank.emoji} ${rank.title}`,
                 text,
+                imageUrl,
                 poll: pollData,
                 createdAt: serverTimestamp()
             });
 
             postText.value = '';
+            if (postImageUrlInput) postImageUrlInput.value = '';
             if (pollQuestionInput) pollQuestionInput.value = '';
             if (pollOption1Input) pollOption1Input.value = '';
             if (pollOption2Input) pollOption2Input.value = '';
@@ -310,6 +319,7 @@ function subscribeFeed() {
                         <span class="rank-badge">${escapeHtml(p.rankTitle || '🥚 маленькое яичко')}</span>
                     </div>
                     <div class="post-text">${formatPostText(p.text || '')}</div>
+                    ${renderPostImageHtml(p.imageUrl || '')}
                     ${renderPollHtml(docSnap.id, p.poll, auth.currentUser?.uid)}
                 </div>
             `;
