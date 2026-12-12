@@ -1,4 +1,7 @@
 const CDN = 'https://www.gstatic.com/firebasejs/11.0.2';
+const { formatPostText, renderPollHtml, togglePollVote } = await import('./post-extras.js');
+
+
 
 const { initializeApp } = await import(`${CDN}/firebase-app.js`);
 const {
@@ -68,6 +71,35 @@ const feedSection = document.getElementById('feedSection');
 const postForm = document.getElementById('postForm');
 const postText = document.getElementById('postText');
 const postsList = document.getElementById('postsList');
+
+const togglePollBtn = document.getElementById('togglePollBtn');
+const pollCreator = document.getElementById('pollCreator');
+const pollQuestionInput = document.getElementById('pollQuestionInput');
+const pollOption1Input = document.getElementById('pollOption1Input');
+const pollOption2Input = document.getElementById('pollOption2Input');
+const pollOption3Input = document.getElementById('pollOption3Input');
+
+if (togglePollBtn && pollCreator) {
+    togglePollBtn.addEventListener('click', () => {
+        const isHidden = pollCreator.style.display === 'none' || !pollCreator.style.display;
+        pollCreator.style.display = isHidden ? 'flex' : 'none';
+    });
+}
+
+document.querySelectorAll('.fmt-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        if (!postText) return;
+        const wrap = btn.dataset.wrap || '';
+        const start = postText.selectionStart ?? postText.value.length;
+        const end = postText.selectionEnd ?? postText.value.length;
+        const selected = postText.value.slice(start, end) || 'текст';
+        const replacement = `${wrap}${selected}${wrap}`;
+
+        postText.setRangeText(replacement, start, end, 'select');
+        postText.focus();
+    });
+});
+
 
 let currentUserProfile = null;
 let unsubscribePosts = null;

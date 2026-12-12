@@ -28,17 +28,33 @@
             </form>
         </div>
 
-        <div id="feedSection" style="display: none;">
-            <div class="card">
-                <h3>Написать в курятник</h3>
-                <form id="postForm">
-                    <textarea id="postText" rows="3" placeholder="О чём кудахчем?" required></textarea>
-                    <button type="submit" class="action-btn">опубликовать</button>
-                </form>
+<div id="feedSection" style="display: none;">
+    <div class="card">
+        <h3>Написать в курятник</h3>
+        <form id="postForm">
+            <div class="post-toolbar">
+                <button type="button" class="fmt-btn" data-wrap="**">**B**</button>
+                <button type="button" class="fmt-btn" data-wrap="*">*I*</button>
+                <button type="button" class="fmt-btn" data-wrap="~~">~~S~~</button>
+                <button type="button" class="fmt-btn" data-wrap="`">`code`</button>
+                <button type="button" id="togglePollBtn" class="action-btn">опрос</button>
             </div>
-            <div id="postsList"></div>
-        </div>
+
+            <textarea id="postText" rows="3" placeholder="О чём кудахчем?" required></textarea>
+
+            <div id="pollCreator" class="poll-creator" style="display: none;">
+                <input type="text" id="pollQuestionInput" placeholder="Вопрос опроса..." maxlength="140">
+                <input type="text" id="pollOption1Input" placeholder="Вариант 1" maxlength="80">
+                <input type="text" id="pollOption2Input" placeholder="Вариант 2" maxlength="80">
+                <input type="text" id="pollOption3Input" placeholder="Вариант 3 (необязательно)" maxlength="80">
+            </div>
+
+            <button type="submit" class="action-btn">опубликовать</button>
+        </form>
     </div>
+    <div id="postsList"></div>
+</div>
+
 
     <script type="module" src="registration.js"></script>
 </body>
