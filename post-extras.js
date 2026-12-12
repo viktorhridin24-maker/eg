@@ -1,6 +1,5 @@
 import { doc, runTransaction } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-
 function escapeHtml(str = "") {
   return String(str)
     .replaceAll("&", "&amp;")
@@ -10,8 +9,46 @@ function escapeHtml(str = "") {
     .replaceAll("'", "&#39;");
 }
 
+
+export function sanitizeImageUrl(rawUrl = "") {
+  const trimmed = String(rawUrl || "").trim();
+  if (!trimmed) return "";
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.href;
+    }
+    return "";
+  } catch {
+    return "";
+  }
+}
+
+export function renderPostImageHtml(imageUrl = "") {
+  const safeUrl = sanitizeImageUrl(imageUrl);
+  if (!safeUrl) return "";
+
+  return `<img class="post-image" src="${escapeHtml(safeUrl)}" alt="картинка в посте" loading="lazy">`;
+}
+
 export function formatPostText(rawText = "") {
-  let text = escapeHtml(rawText);
+  const extractedUrls = [];
+
+  // Если в текст вставили [img:https://...] или <img src="https://...">, выносим безопасный URL отдельно
+  const cleanedRaw = String(rawText || "")
+    .replace(/\[img:\s*(https?:\/\/[^\s\]]+)\s*\]/gi, (_, url) => {
+      const safe = sanitizeImageUrl(url);
+      if (safe) extractedUrls.push(safe);
+      return "";
+    })
+    .replace(/<img\b[^>]*\bsrc=["']?(https?:\/\/[^"'\s>]+)["']?[^>]*>(?:\s*<\/img>)?/gi, (_, url) => {
+      const safe = sanitizeImageUrl(url);
+      if (safe) extractedUrls.push(safe);
+      return "";
+    });
+
+  let text = escapeHtml(cleanedRaw.trim());
 
   text = text.replace(/`([^`\n]+)`/g, "<code>$1</code>");
   text = text.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
@@ -19,7 +56,11 @@ export function formatPostText(rawText = "") {
   text = text.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
   text = text.replace(/\r?\n/g, "<br>");
 
-  return text;
+  const inlineImagesHtml = extractedUrls
+    .map((url) => renderPostImageHtml(url))
+    .join("");
+
+  return `${text}${inlineImagesHtml}`;
 }
 
 export function renderPollHtml(postId, poll, currentUserId) {

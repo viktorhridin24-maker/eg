@@ -90,12 +90,12 @@ if (settingsForm) {
             if (settingsStatus) settingsStatus.textContent = 'Сохранение отклонено: запрещённые слова.';
             return;
         }
-                if (!username) {
+        if (!username) {
             if (settingsStatus) settingsStatus.textContent = 'Введите юзернейм.';
             return;
         }
 
-                // Проверка уникальности юзернейма
+        // Проверка уникальности юзернейма
         const q = query(collection(db, 'users'), where('username', '==', username));
         const dupSnap = await getDocs(q);
         const takenByOther = dupSnap.docs.some((d) => {
@@ -108,12 +108,6 @@ if (settingsForm) {
             if (settingsStatus) settingsStatus.textContent = 'Этот юзернейм уже занят.';
             return;
         }
-
-
-            const data = d.data() || {};
-            const docUid = data.uid || d.id;
-            return docUid !== currentUser.uid;
-        });
 
         await setDoc(doc(db, 'users', currentUser.uid), {
             uid: currentUser.uid,
