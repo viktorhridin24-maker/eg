@@ -206,7 +206,7 @@ function subscribeFeed() {
                 <img class="avatar-sq" src="${escapeHtml(p.avatarUrl || '')}" alt="аватарка" onerror="this.style.opacity='0.3'">
                 <div class="post-body">
                     <div class="post-meta">
-                        <strong>${escapeHtml(p.displayName || 'Без имени')}</strong>
+                        <strong class="nameofuser">${escapeHtml(p.displayName || 'Без имени')}</strong>
                         <span>@${escapeHtml(p.username || 'user')}</span>
                         <span class="rank-badge">${escapeHtml(p.rankTitle || '🥚 маленькое яичко')}</span>
                     </div>

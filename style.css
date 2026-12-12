@@ -86,7 +86,6 @@ button.action-btn:hover {
     align-items: flex-start;
     background: #fff;
     border: 1px solid #e6dfd3;
-    border-radius: 10px;
     padding: 14px;
     margin-bottom: 12px;
 }
@@ -97,7 +96,7 @@ button.action-btn:hover {
     object-fit: cover;
     flex-shrink: 0;
     border: 0.3px solid #727272;
-    background: #f3ece0;
+    background: #f7f4ee;
 }
 
 .post-body {
@@ -115,10 +114,8 @@ button.action-btn:hover {
 
 .rank-badge {
     font-size: 12px;
-    background: #f5efe4;
+    background: #f5efe400;
     padding: 2px 8px;
-    border-radius: 999px;
-    border: 1px solid #e0d5c1;
 }
 
 .post-text {
@@ -132,4 +129,8 @@ button.action-btn:hover {
     border-radius: 8px;
     background: #f8f4ec;
     margin-bottom: 8px;
+}
+
+.nameofuser {
+    color: #e7ce3d;
 }
