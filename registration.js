@@ -196,6 +196,30 @@ if (postForm) {
             return;
         }
 
+        let pollData = null;
+        if (pollCreator && pollCreator.style.display !== 'none') {
+            const question = pollQuestionInput?.value.trim() || '';
+            const rawOptions = [
+                pollOption1Input?.value.trim() || '',
+                pollOption2Input?.value.trim() || '',
+                pollOption3Input?.value.trim() || ''
+            ].filter(Boolean);
+
+            if (question && rawOptions.length >= 2) {
+                pollData = {
+                    question,
+                    options: rawOptions.map((optText, idx) => ({
+                        id: `opt_${idx}`,
+                        text: optText,
+                        votes: []
+                    }))
+                };
+            } else if (question || rawOptions.length > 0) {
+                alert('Для опроса нужен вопрос и минимум 2 варианта ответа.');
+                return;
+            }
+        }
+
         try {
             const profile = await ensureUserDoc(user);
             const currentXp = Number(profile.xp || 0);
@@ -208,6 +232,7 @@ if (postForm) {
                 avatarUrl: profile.avatarUrl,
                 rankTitle: `${rank.emoji} ${rank.title}`,
                 text,
+                poll: pollData,
                 createdAt: serverTimestamp()
             });
 
@@ -217,15 +242,44 @@ if (postForm) {
 
             currentUserProfile = { ...profile, xp: currentXp + 5 };
             postText.value = '';
+            if (pollQuestionInput) pollQuestionInput.value = '';
+            if (pollOption1Input) pollOption1Input.value = '';
+            if (pollOption2Input) pollOption2Input.value = '';
+            if (pollOption3Input) pollOption3Input.value = '';
+            if (pollCreator) pollCreator.style.display = 'none';
         } catch (error) {
             alert('Ошибка публикации поста: ' + error.message);
         }
     });
 }
 
+
 function subscribeFeed() {
     if (!postsList) return;
     if (unsubscribePosts) unsubscribePosts();
+
+    if (!postsList.dataset.pollBound) {
+        postsList.dataset.pollBound = 'true';
+        postsList.addEventListener('click', async (e) => {
+            const optionBtn = e.target.closest('.poll-option');
+            if (!optionBtn) return;
+
+            const user = auth.currentUser;
+            if (!user) {
+                alert('Войдите в аккаунт, чтобы проголосовать.');
+                return;
+            }
+
+            const { postId, optionId } = optionBtn.dataset;
+            if (!postId || !optionId) return;
+
+            try {
+                await togglePollVote(db, postId, optionId, user.uid);
+            } catch (err) {
+                console.error('Ошибка голосования:', err);
+            }
+        });
+    }
 
     const q = query(collection(db, 'posts'), orderBy('createdAt', 'desc'));
     unsubscribePosts = onSnapshot(q, (snapshot) => {
@@ -242,7 +296,8 @@ function subscribeFeed() {
                         <span>@${escapeHtml(p.username || 'user')}</span>
                         <span class="rank-badge">${escapeHtml(p.rankTitle || '🥚 маленькое яичко')}</span>
                     </div>
-                    <p class="post-text">${escapeHtml(p.text || '')}</p>
+                    <div class="post-text">${formatPostText(p.text || '')}</div>
+                    ${renderPollHtml(docSnap.id, p.poll, auth.currentUser?.uid)}
                 </div>
             `;
             postsList.appendChild(item);
